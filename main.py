@@ -1,182 +1,99 @@
+"""PyAnalytics Expense Tracker. Run `python main.py --help` for commands."""
+import argparse
+import re
+import sys
+from datetime import datetime
 
-import csv
-import os
-
-
-# 1. Load expenses from CSV file
-def load_expenses(path):
-    expenses = []
-
-    try:
-        with open(path, "r", newline="", encoding="utf-8") as file:
-            reader = csv.DictReader(file)
-
-            required_columns = {
-                "date", "category", "description", "amount"
-            }
-
-            if not required_columns.issubset(reader.fieldnames or []):
-                print("Error: CSV columns are missing.")
-                return []
-
-            for row in reader:
-                try:
-                    row["amount"] = float(row["amount"])
-                    expenses.append(row)
-                except (ValueError, TypeError):
-                    print("Invalid record skipped:", row)
-
-    except FileNotFoundError:
-        print("Error: CSV file not found.")
-
-    except PermissionError:
-        print("Error: Permission denied.")
-
-    except OSError as error:
-        print("File error:", error)
-
-    return expenses
+from db import ExpenseError, delete_expense
+from storage import clean_expense, export_csv, import_csv
+from tracker import Expense, ExpenseTracker
 
 
-# 2. Calculate total expenses
-def total_spent(expenses):
-    total = 0
-
-    for expense in expenses:
-        total += expense["amount"]
-
-    return total
+def month_type(value):
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", value):
+        raise argparse.ArgumentTypeError("use YYYY-MM, e.g. 2026-11")
+    return value
 
 
-# 3. Calculate category-wise totals
-def totals_by_category(expenses):
-    totals = {}
+def build_parser():
+    parser = argparse.ArgumentParser(
+        prog="main.py", description="PyAnalytics - Expense Tracker (SQLite)")
+    sub = parser.add_subparsers(dest="command", required=True)
 
-    for expense in expenses:
-        category = expense["category"]
-        amount = expense["amount"]
+    command = sub.add_parser("import", help="import expenses from a CSV file")
+    command.add_argument("path")
 
-        totals[category] = totals.get(category, 0) + amount
+    command = sub.add_parser("add", help="add one expense")
+    command.add_argument("--date", default=datetime.today().strftime("%Y-%m-%d"))
+    command.add_argument("--category", required=True)
+    command.add_argument("--description", required=True)
+    command.add_argument("--amount", required=True)
 
-    return totals
+    command = sub.add_parser("summary", help="totals by category")
+    command.add_argument("--month", type=month_type)
+
+    command = sub.add_parser("list", help="list all expenses")
+    command.add_argument("--month", type=month_type)
+
+    command = sub.add_parser("delete", help="delete an expense by id")
+    command.add_argument("id", type=int)
+
+    command = sub.add_parser("export", help="export the database to CSV")
+    command.add_argument("--format", choices=["csv"], default="csv")
+    command.add_argument("--out", default="export.csv")
+    return parser
 
 
-# 4. Find the biggest expense
-def biggest_expense(expenses):
-    if not expenses:
-        return None
-
-    return max(expenses, key=lambda x: x["amount"])
-
-
-# 5. Display all expenses
-def show_all_expenses(expenses):
-    if not expenses:
-        print("No expenses available.")
+def show_summary(tracker, month):
+    totals = tracker.totals_by_category(month)
+    if not totals:
+        print("No expenses found" + (f" for {month}." if month else "."))
         return
-
-    print("\nALL EXPENSE RECORDS")
-    print("-" * 65)
-
-    print(
-        f"{'Date':<14}"
-        f"{'Category':<16}"
-        f"{'Description':<22}"
-        f"{'Amount':>10}"
-    )
-
-    print("-" * 65)
-
-    for expense in expenses:
-        print(
-            f"{expense['date']:<14}"
-            f"{expense['category']:<16}"
-            f"{expense['description']:<22}"
-            f"{expense['amount']:>10.2f}"
-        )
-
-    print("-" * 65)
-    print(f"Total Spent: Rs. {total_spent(expenses):.2f}")
-
-
-# 6. Display category totals
-def show_category_totals(expenses):
-    if not expenses:
-        print("No expenses available.")
-        return
-
-    totals = totals_by_category(expenses)
-
-    print("\nCATEGORY-WISE TOTALS")
+    print("\nCATEGORY-WISE TOTALS" + (f" ({month})" if month else ""))
     print("-" * 40)
-
     print(f"{'Category':<20}{'Amount':>15}")
     print("-" * 40)
-
-    for category, amount in sorted(totals.items()):
-        print(f"{category:<20}{amount:>15.2f}")
-
+    for category, amount in totals.items():
+        print(f"{category:<20}{amount:>15,.2f}")
     print("-" * 40)
-    print(f"{'Overall Total':<20}{total_spent(expenses):>15.2f}")
+    print(f"{'Overall Total':<20}{tracker.total_spent(month):>15,.2f}")
+    biggest = tracker.biggest_expense(month)
+    print(f"\nBiggest expense: {biggest.description} ({biggest.category}) "
+          f"- ₹{biggest.amount:,.2f} on {biggest.date}")
 
 
-# 7. Display biggest expense
-def show_biggest_expense(expenses):
-    biggest = biggest_expense(expenses)
+def run(args):
+    tracker = ExpenseTracker()
+    if args.command == "import":
+        imported, duplicates, invalid = import_csv(args.path)
+        print(f"Imported: {imported} | Duplicates skipped: {duplicates} | Invalid rows: {len(invalid)}")
+        for line, reason in invalid:
+            print(f"  line {line}: {reason}")
+    elif args.command == "add":
+        record = clean_expense(args.date, args.category, args.description, args.amount)
+        added = tracker.add_expense(Expense(*record))
+        print("Expense added." if added else "Duplicate - already exists.")
+    elif args.command == "summary":
+        show_summary(tracker, args.month)
+    elif args.command == "list":
+        expenses = tracker.load(args.month)
+        if not expenses:
+            print("No expenses found.")
+        for expense in expenses:
+            print(expense)
+    elif args.command == "delete":
+        print("Deleted." if delete_expense(args.id) else f"No expense with id {args.id}.")
+    elif args.command == "export":
+        print(f"Exported {export_csv(args.out)} row(s) to {args.out}")
 
-    if biggest is None:
-        print("No expenses available.")
-        return
 
-    print("\nBIGGEST EXPENSE")
-    print("-" * 40)
-
-    print("Date        :", biggest["date"])
-    print("Category    :", biggest["category"])
-    print("Description :", biggest["description"])
-    print("Amount      : Rs.", f"{biggest['amount']:.2f}")
-
-
-# 8. Main menu
 def main():
-    file_path = os.path.join("data", "expenses.csv")
-
-    expenses = load_expenses(file_path)
-
-    if not expenses:
-        print("No valid expense data loaded.")
-        return
-
-    while True:
-        print("\n========================================")
-        print("       PyAnalytics - EXPENSE TRACKER")
-        print("========================================")
-
-        print("1. Show All Expenses")
-        print("2. Totals By Category")
-        print("3. Biggest Expense")
-        print("4. Quit")
-
-        print("========================================")
-
-        choice = input("Enter your choice (1-4): ").strip()
-
-        if choice == "1":
-            show_all_expenses(expenses)
-
-        elif choice == "2":
-            show_category_totals(expenses)
-
-        elif choice == "3":
-            show_biggest_expense(expenses)
-
-        elif choice == "4":
-            print("\nThank you for using PyAnalytics!")
-            print("Program closed successfully.")
-            break
-
-        else:
-            print("Invalid choice! Please try again.")
+    args = build_parser().parse_args()
+    try:
+        run(args)
+    except ExpenseError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

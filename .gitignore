@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+expenses.db
+*.db
+backup.csv
+export.csv
+.env
