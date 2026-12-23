@@ -1,1 +1,21 @@
-
+date,category,description,amount
+2026-11-01,Food,Groceries,1200
+2026-11-02,Travel,Bus ticket,150
+2026-11-03,Education,Python course,2500
+2026-11-04,Food,Restaurant,800
+2026-11-05,Shopping,Clothes,1800
+2026-11-06,Travel,Auto fare,200
+2026-11-07,Food,Snacks,300
+2026-11-08,Education,Books,600
+2026-11-09,Shopping,Shoes,2200
+2026-11-10,Food,Vegetables,450
+2026-11-11,Travel,Train ticket,350
+2026-11-12,Entertainment,Movie ticket,400
+2026-11-13,Food,Lunch,250
+2026-11-14,Shopping,Bag,900
+2026-11-15,Education,Stationery,350
+2026-11-16,Travel,Cab fare,500
+2026-11-17,Food,Dinner,700
+2026-11-18,Entertainment,Games,300
+2026-11-19,Shopping,Accessories,650
+2026-11-20,Food,Groceries,1100
