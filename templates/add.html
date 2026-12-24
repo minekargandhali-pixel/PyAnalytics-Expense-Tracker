@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Add Expense - PyAnalytics{% endblock %}
+{% block content %}
+<h1>Add New Expense</h1>
+
+{% if error %}
+  <div class="msg error">{{ error }}</div>
+{% endif %}
+
+<form class="card" method="post" action="{{ url_for('add') }}">
+  <div>
+    <label for="date">Date:</label>
+    <input type="date" id="date" name="date" value="{{ form.date }}" required>
+  </div>
+  
+  <div>
+    <label for="category">Category:</label>
+    <input type="text" id="category" name="category" value="{{ form.category }}" placeholder="e.g. Food, Travel" required>
+  </div>
+  
+  <div>
+    <label for="description">Description:</label>
+    <input type="text" id="description" name="description" value="{{ form.description }}" placeholder="e.g. Lunch, Bus ticket" required>
+  </div>
+  
+  <div>
+    <label for="amount">Amount (₹):</label>
+    <input type="number" id="amount" name="amount" value="{{ form.amount }}" step="0.01" placeholder="e.g. 150.00" required>
+  </div>
+  
+  <button type="submit">Save Expense</button>
+  <a class="btn" href="{{ url_for('expenses') }}" style="background:#666; margin-left:10px;">Cancel</a>
+</form>
+{% endblock %}

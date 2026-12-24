@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PyAnalytics Dashboard</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f7fb;
+            color: #263445;
+            margin: 0;
+            padding: 30px;
+        }
+        .container {
+            max-width: 900px;
+            margin: auto;
+        }
+        .card {
+            background: white;
+            padding: 24px;
+            border-radius: 12px;
+            margin: 18px 0;
+            box-shadow: 0 2px 8px #0001;
+        }
+        h1 { color: #245b91; }
+        .total { font-size: 30px; font-weight: bold; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th { background: #e8f0fa; }
+        a { color: #245b91; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>PyAnalytics Dashboard</h1>
+    <p>Expense tracking and category-wise analysis</p>
+
+    <div class="card">
+        <h2>Total Spent</h2>
+        <div class="total">₹{{ "%.2f"|format(total) }}</div>
+    </div>
+
+    <div class="card">
+        <h2>Category-wise Expenses</h2>
+        <table>
+            <tr>
+                <th>Category</th>
+                <th>Total Amount</th>
+            </tr>
+            {% for item in categories %}
+            <tr>
+                <td>{{ item.category }}</td>
+                <td>₹{{ "%.2f"|format(item.total) }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="2">No expenses available.</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="card">
+        <a href="{{ url_for('expenses') }}">View and Add Expenses</a>
+    </div>
+</div>
+</body>
+</html>
